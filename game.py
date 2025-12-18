@@ -1,110 +1,104 @@
 import pygame
-import sys
 import random
 
-# Initialize PyGame
 pygame.init()
 
-# Set up the game window
-screen_width = 800
-screen_height = 600
-screen = pygame.display.set_mode((screen_width, screen_height))
-pygame.display.set_caption("Simple Shooter Game")
+# Screen
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Catch & Shoot")
 
-# Set the frame rate
+# Colors
+WHITE = (255, 255, 255)
+BLUE = (0, 0, 255)
+RED = (255, 0, 0)
+BLACK = (0, 0, 0)
+
 clock = pygame.time.Clock()
 
-# Player settings
-player_width = 30
-player_height = 30
-player_x = screen_width // 2 - player_width // 2
-player_y = screen_height - player_height - 10
-player_speed = 5
+# Player
+player_width = 50
+player_height = 20
+player_x = WIDTH // 2 - player_width // 2
+player_y = HEIGHT - 50
+player_speed = 10
 
-# Bullet settings
+# Ball
+ball_radius = 10
+ball_x = random.randint(ball_radius, WIDTH - ball_radius)
+ball_y = 0
+ball_speed = 5
+
+# Bullets
+bullets = []
 bullet_width = 5
 bullet_height = 10
-bullet_speed = 7
-bullets = []
+bullet_speed = 10
 
-# Enemy settings
-enemy_width = 50
-enemy_height = 60
-enemy_speed = 5
-enemies = []
+# Score
+score = 0
+font = pygame.font.SysFont(None, 36)
 
-# Spawn an enemy every 2 seconds
-enemy_timer = 0
-enemy_spawn_time = 2000
+running = True
+while running:
+    clock.tick(60)
+    screen.fill(WHITE)
 
-# Collision detection function
-def check_collision(rect1, rect2):
-    return pygame.Rect(rect1).colliderect(pygame.Rect(rect2))
-
-# Main game loop
-while True:
+    # EVENTS
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
-            pygame.quit()
-            sys.exit()
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_SPACE:
-                # Create a bullet at the current player position
-                bullet_x = player_x + player_width // 2 - bullet_width // 2
-                bullet_y = player_y
-                bullets.append([bullet_x, bullet_y])
+            running = False
 
-    # Handle player movement
+        # 🔫 LEFT MOUSE CLICK → FIRE BULLET
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:  # Left click
+                bullet_x = player_x + player_width // 2
+                bullet_y = player_y
+                bullets.append(pygame.Rect(bullet_x, bullet_y, bullet_width, bullet_height))
+
+    # PLAYER MOVEMENT
     keys = pygame.key.get_pressed()
     if keys[pygame.K_a] and player_x > 0:
         player_x -= player_speed
-    if keys[pygame.K_d] and player_x < screen_width - player_width:
+    if keys[pygame.K_d] and player_x < WIDTH - player_width:
         player_x += player_speed
 
-    # Update bullet positions
-    for bullet in bullets:
-        bullet[1] -= bullet_speed
-    bullets = [bullet for bullet in bullets if bullet[1] > 0]
+    # BALL MOVEMENT
+    ball_y += ball_speed
+    if ball_y > HEIGHT:
+        ball_y = 0
+        ball_x = random.randint(ball_radius, WIDTH - ball_radius)
 
-    # Update enemy positions and spawn new ones
-    current_time = pygame.time.get_ticks()
-    if current_time - enemy_timer > enemy_spawn_time:
-        enemy_x = random.randint(0, screen_width - enemy_width)
-        enemy_y = -enemy_height
-        enemies.append([enemy_x, enemy_y])
-        enemy_timer = current_time
-
-    for enemy in enemies:
-        enemy[1] += enemy_speed
-
-    # Check for collisions
+    # BULLET MOVEMENT
     for bullet in bullets[:]:
-        for enemy in enemies[:]:
-            if check_collision((bullet[0], bullet[1], bullet_width, bullet_height),
-                               (enemy[0], enemy[1], enemy_width, enemy_height)):
-                bullets.remove(bullet)
-                enemies.remove(enemy)
-                break
+        bullet.y -= bullet_speed
+        if bullet.y < 0:
+            bullets.remove(bullet)
 
-    # Remove enemies that are off the screen
-    enemies = [enemy for enemy in enemies if enemy[1] < screen_height]
+        # BULLET HIT BALL
+        if bullet.colliderect(
+            pygame.Rect(ball_x - ball_radius, ball_y - ball_radius,
+                        ball_radius * 2, ball_radius * 2)
+        ):
+            bullets.remove(bullet)
+            score += 1
+            ball_y = 0
+            ball_x = random.randint(ball_radius, WIDTH - ball_radius)
 
-    # Fill the screen with black
-    screen.fill((0, 0, 0))
+    # DRAW PLAYER
+    pygame.draw.rect(screen, BLUE, (player_x, player_y, player_width, player_height))
 
-    # Draw the player
-    pygame.draw.rect(screen, (0, 128, 255), (player_x, player_y, player_width, player_height))
+    # DRAW BALL
+    pygame.draw.circle(screen, RED, (ball_x, ball_y), ball_radius)
 
-    # Draw the bullets
+    # DRAW BULLETS
     for bullet in bullets:
-        pygame.draw.rect(screen, (255, 255, 255), (bullet[0], bullet[1], bullet_width, bullet_height))
+        pygame.draw.rect(screen, BLACK, bullet)
 
-    # Draw the enemies
-    for enemy in enemies:
-        pygame.draw.rect(screen, (255, 0, 0), (enemy[0], enemy[1], enemy_width, enemy_height))
+    # SCORE
+    score_text = font.render(f"Score: {score}", True, BLACK)
+    screen.blit(score_text, (10, 10))
 
-    # Update the display
-    pygame.display.flip()
+    pygame.display.update()
 
-    # Cap the frame rate at 60 FPS
-    clock.tick(60)
+pygame.quit()
